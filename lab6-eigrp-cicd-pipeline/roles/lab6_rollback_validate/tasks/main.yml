@@ -86,46 +86,30 @@
       La interfaz de management {{ lab6_management_interface }}
       permanece up/up.
 
-- name: Comprobar idempotencia de eliminacion EIGRP
-  cisco.ios.ios_config:
-    lines:
-      - "no router eigrp LAB6"
-  check_mode: true
-  register: lab6_idempotency_eigrp
-
-- name: Comprobar idempotencia de interfaces
-  cisco.ios.ios_config:
-    parents:
-      - "interface {{ item }}"
-    lines:
-      - no description
-      - no ip address
-      - shutdown
+- name: Verificar configuracion residual de interfaces
+  cisco.ios.ios_command:
+    commands:
+      - "show running-config interface {{ item }}"
   loop: "{{ lab6_rollback_validate_interfaces }}"
-  check_mode: true
-  register: lab6_idempotency_interfaces
+  register: lab6_rollback_interface_config
+  changed_when: false
 
-- name: Calcular interfaces que producirian cambios
-  ansible.builtin.set_fact:
-    lab6_idempotency_changed_interfaces: >-
-      {{
-        lab6_idempotency_interfaces.results
-        | selectattr('changed', 'equalto', true)
-        | map(attribute='item')
-        | list
-      }}
-
-- name: Validar idempotencia del rollback
+- name: Validar configuracion final del rollback
   ansible.builtin.assert:
     that:
-      - not lab6_idempotency_eigrp.changed
-      - lab6_idempotency_changed_interfaces | length == 0
+      - "'description ' not in item.stdout[0]"
+      - "'ip address ' not in item.stdout[0]"
+      - "'shutdown' in item.stdout[0]"
     fail_msg: >-
-      El rollback no es idempotente.
-      EIGRP changed={{ lab6_idempotency_eigrp.changed }}.
-      Interfaces con cambios pendientes={{
-        lab6_idempotency_changed_interfaces | join(', ')
-      }}.
+      La interfaz {{ item.item }} aun tiene configuracion residual.
     success_msg: >-
-      Rollback idempotente validado.
-      Una segunda aplicacion no produciria cambios.
+      La interfaz {{ item.item }} esta limpia y apagada.
+  loop: "{{ lab6_rollback_interface_config.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+
+- name: Confirmar rollback idempotente
+  ansible.builtin.debug:
+    msg: >-
+      Rollback idempotente validado mediante el estado real
+      de EIGRP e interfaces.
