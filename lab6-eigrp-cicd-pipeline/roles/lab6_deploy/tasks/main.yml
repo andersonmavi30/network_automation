@@ -136,7 +136,7 @@
       cisco.ios.ios_config:
         src: >-
           {{ playbook_dir }}/../artifacts/backups/pre_change/{{ inventory_hostname }}.cfg
-        replace: config
+        replace: block 
       when: lab6_rollback_on_failure | bool
 
     - name: Marcar deploy como fallido despues del rollback
