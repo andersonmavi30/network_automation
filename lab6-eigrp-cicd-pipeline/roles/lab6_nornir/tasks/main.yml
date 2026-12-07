@@ -34,7 +34,7 @@
     NORNIR_SECRET: "{{ ansible_become_password }}"
   register: lab6_nornir_result
   changed_when: false
-  no_log: true
+  no_log: false
 
 - name: Leer resumen de validacion Nornir
   ansible.builtin.slurp:
