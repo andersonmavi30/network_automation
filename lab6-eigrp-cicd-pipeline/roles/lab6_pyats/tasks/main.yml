@@ -35,7 +35,7 @@
   register: lab6_pyats_result
   changed_when: false
   failed_when: false
-  no_log: true
+  no_log: false
 
 - name: Mostrar resultado sanitizado de pyATS
   ansible.builtin.debug:
