@@ -36,6 +36,36 @@
   failed_when: false
   no_log: true
 
+- name: Leer evidencia RESTCONF de R3
+  ansible.builtin.slurp:
+    src: "{{ playbook_dir }}/../artifacts/restconf/R3.json"
+  register: lab6_restconf_r3_evidence
+  failed_when: false
+
+- name: Leer evidencia RESTCONF de R4
+  ansible.builtin.slurp:
+    src: "{{ playbook_dir }}/../artifacts/restconf/R4.json"
+  register: lab6_restconf_r4_evidence
+  failed_when: false
+
+- name: Mostrar diagnóstico RESTCONF de R3 y R4
+  ansible.builtin.debug:
+    msg:
+      R3: >-
+        {{
+          lab6_restconf_r3_evidence.content
+          | default("e30=")
+          | b64decode
+          | from_json
+        }}
+      R4: >-
+        {{
+          lab6_restconf_r4_evidence.content
+          | default("e30=")
+          | b64decode
+          | from_json
+        }}
+
 - name: Mostrar resultado sanitizado de RESTCONF
   ansible.builtin.debug:
     msg:
