@@ -2,9 +2,9 @@
 
 🇺🇸 [English](README.md)
 
-Repositorio de **automatización de redes estilo Infrastructure as Code** sobre dispositivos Cisco (IOSv, CSR1000v) en un entorno de laboratorio (PNETLab). Está organizado como una serie de laboratorios progresivos (**Lab 2 a Lab 6**) que construyen, cada uno, un pipeline completo de configuración y validación de red.
+Repositorio de **automatización de redes estilo Infrastructure as Code** sobre dispositivos Cisco (IOSv, CSR1000v) en un entorno de laboratorio (PNETLab). Está organizado como una serie de laboratorios progresivos (**Lab 2 a Lab 6**, con Lab 7 planificado) que construyen, cada uno, un pipeline completo de configuración y validación de red.
 
-No es una aplicación ni un paquete instalable: es una colección de pipelines donde **Git es la Source of Truth** y cada cambio de red sigue el mismo flujo:
+No es una aplicación ni un paquete instalable: es una colección de pipelines donde **Git es la Source of Truth** y los laboratorios implementados siguen, según corresponda, este flujo:
 
 1. **Intent** — topología/intención declarativa en YAML versionada en Git.
 2. **Render** — generación de configuraciones con plantillas **Jinja2**.
@@ -21,7 +21,7 @@ No es una aplicación ni un paquete instalable: es una colección de pipelines d
 |------------|---------------|-----|
 | **NetBox** | `http://192.168.1.16:8000` | Source of Truth e inventario dinámico (`netbox.netbox.nb_inventory`) |
 | **AWX** | `http://192.168.1.13:30143` | Orquestador de Job Templates |
-| **Jenkins** | — | Dispara los Job Templates de AWX vía API REST (Lab 5), con rollback automático |
+| **Jenkins** | — | Dispara los Job Templates de AWX vía API REST (Labs 5 y 6), con rollback automático |
 | **Red de gestión** | `172.30.30.0/26` | Conectividad OOB hacia todos los dispositivos |
 
 ## Estructura del repositorio
@@ -42,7 +42,7 @@ No es una aplicación ni un paquete instalable: es una colección de pipelines d
 ├── lab3-router-on-a-stick/         # Lab 3: Router-on-a-Stick (pipeline Python)
 ├── lab4-ospf-ansible-pipeline/     # Lab 4: OSPF single-area (100 % Ansible)
 ├── lab5-ospf-multiarea-jenkins-pipeline/  # Lab 5: OSPF multi-área + Jenkins/AWX
-└── lab6-eigrp-cicd-pipeline/       # Lab 6: EIGRP + CI/CD + APIs (en progreso)
+└── lab6-eigrp-cicd-pipeline/       # Lab 6: EIGRP + CI/CD + APIs (pipeline implementado)
 ```
 
 ## Laboratorios
@@ -91,6 +91,46 @@ Topología declarativa en `vars/topology.yml` (6 CSR1000v, LAB6). Enfoque API-fi
 - `00_cleanup.yml` invoca `lab6_cleanup` y puede operar sobre todos los routers o un subconjunto mediante `target_hosts`; elimina el proceso EIGRP de Lab 6, limpia únicamente interfaces que no son de management y guarda la configuración resultante.
 - Roles implementados: `lab6_backup`, `lab6_batfish`, `lab6_precheck`, `lab6_deploy` y `lab6_cleanup`.
 - Los artefactos actuales de Lab 6 se organizan en `artifacts/backups/`, `artifacts/batfish/` y `artifacts/precheck/`.
+- `jenkins/Jenkinsfile`: modo seguro (`EXECUTE_PIPELINE`), orquestación AWX, convergencia, postcheck, Nornir, pyATS, NETCONF, RESTCONF, failover, reconvergencia, validación final, rollback, idempotencia y resumen de artefactos. Pipeline implementado; no se afirma una nueva ejecución.
+
+
+### Lab 7 — NETCONF/YANG + OSPF e iBGP (próximo laboratorio)
+
+**Estado: planificado.** Automatización programática de Cisco IOS XE mediante Python, ncclient, NETCONF sobre SSH (TCP 830), YANG y XML. Sin Ansible ni AWX; RESTCONF y Postman se reservan para Lab 8.
+
+#### Topología planificada
+Cuatro routers R1–R4 en full-mesh físico, con seis enlaces WAN /30, cuatro LAN y gestión OOB independiente.
+
+| Enlace WAN | Subred |
+|---|---|
+| R1–R2 | 10.0.12.0/30 |
+| R2–R3 | 10.0.23.0/30 |
+| R3–R4 | 10.0.34.0/30 |
+| R1–R4 | 10.0.14.0/30 |
+| R1–R3 | 10.0.13.0/30 |
+| R2–R4 | 10.0.24.0/30 |
+
+| Router | Loopback | LAN |
+|---|---|---|
+| R1 | 10.255.0.1/32 | 192.168.10.0/24 |
+| R2 | 10.255.0.2/32 | 192.168.20.0/24 |
+| R3 | 10.255.0.3/32 | 192.168.30.0/24 |
+| R4 | 10.255.0.4/32 | 192.168.40.0/24 |
+
+- **Underlay:** OSPF sobre enlaces WAN y loopbacks.
+- **Overlay:** iBGP AS 65000, seis sesiones full-mesh entre loopbacks para anunciar las LAN; sin redistribución OSPF/BGP.
+- **Gestión OOB:** 172.30.30.0/26.
+
+#### Hoja de ruta
+1. Intent y topología versionados en Git/GitLab; sincronización y validación del inventario e IPAM en NetBox.
+2. Descubrimiento de capacidades NETCONF, modelos YANG nativos Cisco e IETF disponibles, namespaces y datastores.
+3. Scripts Python/ncclient: `get`, `get-config`, filtros XML, backups y prechecks.
+4. Configuración de interfaces, loopbacks, OSPF e iBGP con payloads XML y `edit-config`.
+5. Lock, validate, candidate/commit y rollback según capacidades anunciadas por el dispositivo; protección de la gestión.
+6. Validación de vecinos OSPF, sesiones BGP, rutas y conectividad; idempotencia, failover y reconvergencia.
+7. Evidencias XML/JSON, control de versiones y documentación reproducible, sin credenciales en claro.
+
+**Stack:** PNETLab · Cisco IOS XE · Python · ncclient · NETCONF · YANG · XML · NetBox · Git/GitLab. Todo lo anterior corresponde al alcance previsto, no a funcionalidades ya implementadas.
 
 ## Requisitos previos
 
@@ -188,8 +228,8 @@ No hay framework de tests tradicional (pytest, CI unitario): la validación es p
 - **Idioma**: mezcla de español e inglés. Documentación, `Jenkinsfile` y scripts recientes (labs 5 y 6) en **español**; labs 2 y 3 en inglés. Mantener el idioma del archivo que se edita.
 - **Playbooks numerados** por fase (`00_cleanup`, `01_render`, `02_precheck`, ...) más un `*_pipeline.yml` que solo hace `import_playbook` en orden.
 - **Roles Ansible** con prefijo del lab (`lab5_*`, `lab6_*`), con `defaults/`, `tasks/`, `vars/` y `files/` para scripts Python.
-- Deploy siempre desde archivo renderizado: `cisco.ios.ios_config` con `src: .../artifacts/rendered/{{ inventory_hostname }}.cfg` y `save_when`.
-- Toda evidencia se guarda con `delegate_to: localhost`.
+- En los labs Ansible, deploy desde archivo renderizado: `cisco.ios.ios_config` con `src: .../artifacts/rendered/{{ inventory_hostname }}.cfg` y `save_when`.
+- En los playbooks Ansible, la evidencia se guarda con `delegate_to: localhost`.
 - Scripts Python: `#!/usr/bin/env python3`, rutas relativas con `Path(__file__).resolve().parent`, salida con prefijos `[OK]` / `[FAIL]` / `[PASS]` y `sys.exit(1)` ante error.
 
 ## Consideraciones de seguridad
