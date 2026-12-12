@@ -2,9 +2,9 @@
 
 🇨🇴 [Español](README.es.md)
 
-A **network automation repository built as Infrastructure as Code** on Cisco devices (IOSv, CSR1000v) in a lab environment (PNETLab). It is organized as a series of progressive labs (**Lab 2 to Lab 6**), each building a complete network configuration and validation pipeline.
+A **network automation repository built as Infrastructure as Code** on Cisco devices (IOSv, CSR1000v) in a lab environment (PNETLab). It is organized as a series of progressive labs (**Lab 2 to Lab 6**, with Lab 7 planned), each building a complete network configuration and validation pipeline.
 
-This is not an application or an installable package: it is a collection of pipelines where **Git is the Source of Truth** and every network change follows the same flow:
+This is not an application or an installable package: it is a collection of pipelines where **Git is the Source of Truth** and implemented labs follow this workflow where applicable:
 
 1. **Intent** — declarative topology/intent in YAML versioned in Git.
 2. **Render** — configuration generation with **Jinja2** templates.
@@ -21,7 +21,7 @@ This is not an application or an installable package: it is a collection of pipe
 |-----------|--------------|------|
 | **NetBox** | `http://192.168.1.16:8000` | Source of Truth and dynamic inventory (`netbox.netbox.nb_inventory`) |
 | **AWX** | `http://192.168.1.13:30143` | Job Template orchestrator |
-| **Jenkins** | — | Triggers AWX Job Templates via REST API (Lab 5), with automatic rollback |
+| **Jenkins** | — | Triggers AWX Job Templates via REST API (Labs 5 and 6), with automatic rollback |
 | **Management network** | `172.30.30.0/26` | OOB connectivity to all devices |
 
 ## Repository structure
@@ -42,7 +42,7 @@ This is not an application or an installable package: it is a collection of pipe
 ├── lab3-router-on-a-stick/         # Lab 3: Router-on-a-Stick (Python pipeline)
 ├── lab4-ospf-ansible-pipeline/     # Lab 4: OSPF single-area (100% Ansible)
 ├── lab5-ospf-multiarea-jenkins-pipeline/  # Lab 5: OSPF multi-area + Jenkins/AWX
-└── lab6-eigrp-cicd-pipeline/       # Lab 6: EIGRP + CI/CD + APIs (in progress)
+└── lab6-eigrp-cicd-pipeline/       # Lab 6: EIGRP + CI/CD + APIs (pipeline implemented)
 ```
 
 ## Labs
@@ -91,6 +91,46 @@ Declarative topology in `vars/topology.yml` (6 CSR1000v, LAB6). API-first approa
 - `00_cleanup.yml` invokes `lab6_cleanup` and can target all routers or a subset through `target_hosts`; it removes the Lab 6 EIGRP process, cleans only non-management interfaces and saves the resulting configuration.
 - Implemented roles: `lab6_backup`, `lab6_batfish`, `lab6_precheck`, `lab6_deploy` and `lab6_cleanup`.
 - Current Lab 6 artifacts are organized under `artifacts/backups/`, `artifacts/batfish/` and `artifacts/precheck/`.
+- `jenkins/Jenkinsfile`: safe mode (`EXECUTE_PIPELINE`), AWX orchestration, convergence, postcheck, Nornir, pyATS, NETCONF, RESTCONF, failover, reconvergence, final validation, rollback, idempotency and artifact summary. Pipeline implemented; no new execution is claimed.
+
+
+### Lab 7 — NETCONF/YANG + OSPF and iBGP (next lab)
+
+**Status: planned.** Cisco IOS XE network programmability with Python, ncclient, NETCONF over SSH (TCP 830), YANG and XML. No Ansible or AWX; RESTCONF and Postman are reserved for Lab 8.
+
+#### Planned topology
+Four routers R1–R4 in a physical full mesh, with six /30 WAN links, four LANs and independent OOB management.
+
+| WAN link | Subnet |
+|---|---|
+| R1–R2 | 10.0.12.0/30 |
+| R2–R3 | 10.0.23.0/30 |
+| R3–R4 | 10.0.34.0/30 |
+| R1–R4 | 10.0.14.0/30 |
+| R1–R3 | 10.0.13.0/30 |
+| R2–R4 | 10.0.24.0/30 |
+
+| Router | Loopback | LAN |
+|---|---|---|
+| R1 | 10.255.0.1/32 | 192.168.10.0/24 |
+| R2 | 10.255.0.2/32 | 192.168.20.0/24 |
+| R3 | 10.255.0.3/32 | 192.168.30.0/24 |
+| R4 | 10.255.0.4/32 | 192.168.40.0/24 |
+
+- **Underlay:** OSPF across WAN links and loopbacks.
+- **Overlay:** iBGP AS 65000, six full-mesh sessions between loopbacks advertising LAN prefixes; no OSPF/BGP redistribution.
+- **OOB management:** 172.30.30.0/26.
+
+#### Roadmap
+1. Git/GitLab-versioned intent and topology; synchronize and validate NetBox inventory and IPAM.
+2. Discover NETCONF capabilities, available Cisco-native and IETF YANG models, namespaces and datastores.
+3. Python/ncclient scripts: `get`, `get-config`, XML filters, backups and prechecks.
+4. Configure interfaces, loopbacks, OSPF and iBGP using XML payloads and `edit-config`.
+5. Lock, validate, candidate/commit and rollback according to device-advertised capabilities; protect management connectivity.
+6. Validate OSPF neighbors, BGP sessions, routes and reachability; idempotency, failover and reconvergence.
+7. XML/JSON evidence, version control and reproducible documentation without plaintext credentials.
+
+**Stack:** PNETLab · Cisco IOS XE · Python · ncclient · NETCONF · YANG · XML · NetBox · Git/GitLab. This is the planned scope, not a claim of implementation.
 
 ## Prerequisites
 
@@ -188,8 +228,8 @@ There is no traditional test framework (pytest, unit-test CI): validation is dom
 - **Language**: mix of Spanish and English. Documentation, `Jenkinsfile` and recent scripts (labs 5 and 6) in **Spanish**; labs 2 and 3 in English. Keep the language of the file being edited.
 - **Playbooks numbered** by phase (`00_cleanup`, `01_render`, `02_precheck`, ...) plus a `*_pipeline.yml` that only does `import_playbook` in order.
 - **Ansible roles** prefixed with the lab name (`lab5_*`, `lab6_*`), with `defaults/`, `tasks/`, `vars/` and `files/` for Python scripts.
-- Deployment always from a rendered file: `cisco.ios.ios_config` with `src: .../artifacts/rendered/{{ inventory_hostname }}.cfg` and `save_when`.
-- All evidence is saved with `delegate_to: localhost`.
+- In Ansible labs, deployment from a rendered file: `cisco.ios.ios_config` with `src: .../artifacts/rendered/{{ inventory_hostname }}.cfg` and `save_when`.
+- In Ansible playbooks, evidence is saved with `delegate_to: localhost`.
 - Python scripts: `#!/usr/bin/env python3`, paths relative with `Path(__file__).resolve().parent`, console output with `[OK]` / `[FAIL]` / `[PASS]` prefixes and `sys.exit(1)` on error.
 
 ## Security considerations
